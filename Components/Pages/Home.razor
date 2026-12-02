@@ -1,0 +1,107 @@
+@page "/"
+@implements IDisposable
+@inject TodoService Todos
+@inject WeatherService WeatherApi
+@inject IOptions<AppSettings> Settings
+
+<PageTitle>Home · KiteTodo</PageTitle>
+
+<h1>Home</h1>
+
+<KiteAlert Weather="weather" />
+
+<div class="grid">
+    <section class="panel">
+        <div class="panel-header">
+            <h2>🔥 Top @Settings.Value.TopTodoCount to-dos</h2>
+            <a href="todos" class="btn small">View all</a>
+        </div>
+
+        @if (topTodos.Count == 0)
+        {
+            <p class="muted">Nothing to do 🎉 <a href="todos">Add a task</a></p>
+        }
+        else
+        {
+            @foreach (var todo in topTodos)
+            {
+                <TodoCard Item="todo" Compact="true" OnToggle="ToggleTodo" />
+            }
+        }
+    </section>
+
+    <section class="panel">
+        <WeatherCard Weather="weather" Error="weatherError" Loading="loading" OnRefresh="LoadWeatherAsync" />
+    </section>
+</div>
+
+@code {
+    private List<TodoItem> topTodos = new();
+    private WeatherInfo? weather;
+    private string? weatherError;
+    private bool loading;
+    private readonly CancellationTokenSource cts = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        Todos.OnChange += OnTodosChanged;
+        LoadTodos();
+        await LoadWeatherAsync();
+        _ = AutoRefreshWeatherAsync(cts.Token); // keeps weather fresh while the page is open
+    }
+
+    private void LoadTodos() =>
+        topTodos = Todos.GetTopImportant(Settings.Value.TopTodoCount).ToList();
+
+    private async Task LoadWeatherAsync()
+    {
+        loading = true;
+        weatherError = null;
+        try
+        {
+            weather = await WeatherApi.GetCurrentAsync(cts.Token);
+        }
+        catch (OperationCanceledException) { /* page closed */ }
+        catch (Exception ex)
+        {
+            weatherError = $"Could not load weather: {ex.Message}";
+        }
+        finally
+        {
+            loading = false;
+        }
+    }
+
+    private async Task AutoRefreshWeatherAsync(CancellationToken ct)
+    {
+        var minutes = Math.Max(1, Settings.Value.WeatherRefreshMinutes);
+        using var timer = new PeriodicTimer(TimeSpan.FromMinutes(minutes));
+        try
+        {
+            while (await timer.WaitForNextTickAsync(ct))
+            {
+                await InvokeAsync(async () =>
+                {
+                    await LoadWeatherAsync();
+                    StateHasChanged();
+                });
+            }
+        }
+        catch (OperationCanceledException) { }
+    }
+
+    private void ToggleTodo(TodoItem item) => Todos.ToggleComplete(item.Id);
+
+    private void OnTodosChanged() => InvokeAsync(() =>
+    {
+        LoadTodos();
+        StateHasChanged();
+    });
+
+    public void Dispose()
+    {
+        Todos.OnChange -= OnTodosChanged;
+        cts.Cancel();
+        cts.Dispose();
+    }
+}

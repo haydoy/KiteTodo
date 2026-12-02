@@ -1,0 +1,149 @@
+@page "/todos"
+@implements IDisposable
+@inject TodoService Todos
+@inject IJSRuntime JS
+
+<PageTitle>To-Do · KiteTodo</PageTitle>
+
+<h1>To-Do list</h1>
+
+<section class="panel">
+    <h2>@(editingId is null ? "➕ Add a task" : "✏️ Edit task")</h2>
+
+    <EditForm Model="form" OnValidSubmit="Save" FormName="todo-form">
+        <DataAnnotationsValidator />
+
+        <div class="form-row">
+            <label>
+                Title
+                <InputText @bind-Value="form.Title" placeholder="What needs doing?" />
+            </label>
+            <ValidationMessage For="() => form.Title" />
+        </div>
+
+        <div class="form-row">
+            <label>
+                Description (optional)
+                <InputTextArea @bind-Value="form.Description" rows="2" />
+            </label>
+        </div>
+
+        <div class="form-grid">
+            <label>
+                Priority
+                <InputSelect @bind-Value="form.Priority">
+                    @foreach (var p in Enum.GetValues<Priority>().Reverse())
+                    {
+                        <option value="@p">@DisplayHelpers.PriorityIcon(p) @p</option>
+                    }
+                </InputSelect>
+            </label>
+            <label>
+                Deadline (optional)
+                <InputDate Type="InputDateType.DateTimeLocal" @bind-Value="form.Deadline" />
+            </label>
+        </div>
+
+        <div class="actions">
+            <button type="submit" class="btn primary">@(editingId is null ? "Add task" : "Save changes")</button>
+            @if (editingId is not null)
+            {
+                <button type="button" class="btn" @onclick="CancelEdit">Cancel</button>
+            }
+        </div>
+    </EditForm>
+</section>
+
+<section class="panel">
+    <div class="list-header">
+        <h2>Tasks</h2>
+        <div class="filters">
+            @foreach (var f in Enum.GetValues<Filter>())
+            {
+                <button class="btn small @(filter == f ? "active" : "")" @onclick="() => filter = f">@f</button>
+            }
+            <button class="btn small danger" @onclick="ClearCompleted">Clear completed</button>
+        </div>
+    </div>
+
+    @{ var visible = VisibleTodos().ToList(); }
+
+    @if (visible.Count == 0)
+    {
+        <p class="muted">No tasks here.</p>
+    }
+    else
+    {
+        @foreach (var todo in visible)
+        {
+            <TodoCard Item="todo"
+                      OnToggle="Toggle"
+                      OnEdit="StartEdit"
+                      OnDelete="Delete" />
+        }
+    }
+</section>
+
+@code {
+    private enum Filter { Active, Completed, All }
+
+    private TodoForm form = new();
+    private Guid? editingId;
+    private Filter filter = Filter.Active;
+
+    protected override void OnInitialized() => Todos.OnChange += OnTodosChanged;
+
+    private IEnumerable<TodoItem> VisibleTodos() => filter switch
+    {
+        Filter.Active => Todos.GetAll().Where(t => !t.IsCompleted),
+        Filter.Completed => Todos.GetAll().Where(t => t.IsCompleted),
+        _ => Todos.GetAll()
+    };
+
+    private void Save()
+    {
+        if (editingId is Guid id)
+        {
+            var existing = Todos.GetById(id);
+            if (existing is not null) Todos.Update(form.ApplyTo(existing));
+        }
+        else
+        {
+            Todos.Add(form.ApplyTo(new TodoItem()));
+        }
+        CancelEdit();
+    }
+
+    private void StartEdit(TodoItem item)
+    {
+        editingId = item.Id;
+        form = TodoForm.FromItem(item);
+    }
+
+    private void CancelEdit()
+    {
+        editingId = null;
+        form = new TodoForm();
+    }
+
+    private void Toggle(TodoItem item) => Todos.ToggleComplete(item.Id);
+
+    private async Task Delete(TodoItem item)
+    {
+        if (await JS.InvokeAsync<bool>("confirm", $"Delete \"{item.Title}\"?"))
+        {
+            Todos.Delete(item.Id);
+            if (editingId == item.Id) CancelEdit();
+        }
+    }
+
+    private async Task ClearCompleted()
+    {
+        if (await JS.InvokeAsync<bool>("confirm", "Delete all completed tasks?"))
+            Todos.ClearCompleted();
+    }
+
+    private void OnTodosChanged() => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => Todos.OnChange -= OnTodosChanged;
+}

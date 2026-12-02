@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>KiteTodo</RootNamespace>
+  </PropertyGroup>
+
+  <!-- Saved data is not part of the build, and "dotnet watch" should not restart when it changes -->
+  <ItemGroup>
+    <Content Remove="Data\**" />
+    <None Remove="Data\**" />
+    <Watch Remove="Data\**" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,18 @@
+@inject KiteAdvisor Advisor
+
+@if (Weather is not null)
+{
+    var advice = Advisor.Evaluate(Weather);
+
+    <div class="kite-alert kite-@advice.Level.ToString().ToLower()" role="status">
+        <span class="kite-icon">@advice.Icon</span>
+        <div>
+            <strong>@advice.Title</strong>
+            <div>@advice.Message</div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public WeatherInfo? Weather { get; set; }
+}
