@@ -480,8 +480,3 @@ $RECYCLE.BIN/
 
 # Vim temporary swap files
 *.swp
-
-# KiteTodo: personal saved data (created automatically by the app)
-Data/
-*.corrupt-*
-*.tmp

@@ -1,9 +1,9 @@
 # 🪁 KiteTodo
 
-A Blazor (.NET 8) app to manage to-dos and check kitesurf conditions using Open-Meteo.
+A Blazor (.NET 10) app to manage to-dos and check kitesurf conditions using Open-Meteo.
 
 ## Run it
-1. Install the [.NET 8 SDK](https://dotnet.microsoft.com/download)
+1. Install the [.NET 10 SDK](https://dotnet.microsoft.com/download)
 2. In this folder, run:
    ```bash
    dotnet watch
