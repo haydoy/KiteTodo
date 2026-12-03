@@ -13,6 +13,8 @@ builder.Services.Configure<AppSettings>(builder.Configuration.GetSection("AppSet
 
 // App services
 builder.Services.AddSingleton<TodoService>();   // one shared to-do list, saved to disk
+builder.Services.AddHttpClient();                  // used by location search
+builder.Services.AddSingleton<LocationService>();  // weather location, saved to Data/location.json
 builder.Services.AddSingleton<KiteAdvisor>();   // kitesurf rules
 builder.Services.AddHttpClient<WeatherService>(client =>
 {

@@ -1,0 +1,135 @@
+@using System.Globalization
+@inject LocationService Locations
+
+<div class="location-picker">
+    <div class="location-current">
+        <span>📍 <b>@Locations.Current.Name</b></span>
+        <button class="btn small" @onclick="ToggleOpen">@(open ? "Close" : "Change location")</button>
+    </div>
+
+    @if (message is not null)
+    {
+        <p class="success small">@message</p>
+    }
+
+    @if (open)
+    {
+        <div class="location-box">
+            <label class="small"><b>Search for a place</b></label>
+            <div class="search-row">
+                <input @bind="query" @bind:event="oninput" @onkeydown="OnSearchKey"
+                       placeholder="e.g. Tarifa, Amager Strand, Hvide Sande" />
+                <button class="btn primary" disabled="@searching" @onclick="SearchAsync">
+                    @(searching ? "Searching…" : "Search")
+                </button>
+            </div>
+
+            @if (results.Count > 0)
+            {
+                <ul class="result-list">
+                    @foreach (var spot in results)
+                    {
+                        <li>
+                            <span>@spot.Name</span>
+                            <button class="btn small" @onclick="() => Choose(spot)">Use this</button>
+                        </li>
+                    }
+                </ul>
+            }
+
+            <label class="small"><b>…or paste coordinates</b> (right-click a spot in Google Maps and click the numbers to copy)</label>
+            <div class="search-row">
+                <input @bind="coordinates" @bind:event="oninput" placeholder="e.g. 36.013, -5.607" />
+                <input @bind="customName" @bind:event="oninput" placeholder="Name (optional)" />
+                <button class="btn primary" @onclick="UseCoordinates">Use</button>
+            </div>
+
+            @if (error is not null)
+            {
+                <p class="error small">@error</p>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    private bool open;
+    private bool searching;
+    private string query = "";
+    private string coordinates = "";
+    private string customName = "";
+    private string? message;
+    private string? error;
+    private List<KiteSpot> results = new();
+
+    private void ToggleOpen()
+    {
+        open = !open;
+        message = null;
+        error = null;
+    }
+
+    private async Task OnSearchKey(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter") await SearchAsync();
+    }
+
+    private async Task SearchAsync()
+    {
+        error = null;
+        if (string.IsNullOrWhiteSpace(query))
+        {
+            error = "Type a place name first.";
+            return;
+        }
+
+        searching = true;
+        try
+        {
+            results = await Locations.SearchAsync(query);
+            if (results.Count == 0) error = $"No places found for \"{query}\". Try a nearby town, or paste coordinates.";
+        }
+        catch (Exception ex)
+        {
+            error = $"Search failed: {ex.Message}";
+        }
+        finally
+        {
+            searching = false;
+        }
+    }
+
+    private void UseCoordinates()
+    {
+        error = null;
+
+        // Accepts "36.013, -5.607" (the format Google Maps copies)
+        var parts = coordinates.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (parts.Length != 2
+            || !double.TryParse(parts[0], NumberStyles.Float, CultureInfo.InvariantCulture, out var lat)
+            || !double.TryParse(parts[1], NumberStyles.Float, CultureInfo.InvariantCulture, out var lon)
+            || lat < -90 || lat > 90 || lon < -180 || lon > 180)
+        {
+            error = "Please paste coordinates like: 36.013, -5.607";
+            return;
+        }
+
+        var name = string.IsNullOrWhiteSpace(customName)
+            ? $"{lat.ToString("0.###", CultureInfo.InvariantCulture)}, {lon.ToString("0.###", CultureInfo.InvariantCulture)}"
+            : customName.Trim();
+
+        Choose(new KiteSpot(name, lat, lon));
+    }
+
+    private void Choose(KiteSpot spot)
+    {
+        Locations.Set(spot);   // saves to Data/location.json and tells the Home page to reload the weather
+        open = false;
+        results.Clear();
+        query = "";
+        coordinates = "";
+        customName = "";
+        error = null;
+        message = $"✅ Location set to {spot.Name}";
+    }
+}

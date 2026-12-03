@@ -35,75 +35,8 @@
 
 @code {
     [Parameter, EditorRequired] public TodoItem Item { get; set; } = default!;
-
-    /// <summary>Compact = hide description (used on the home page).</summary>
     [Parameter] public bool Compact { get; set; }
-
     [Parameter] public EventCallback<TodoItem> OnToggle { get; set; }
     [Parameter] public EventCallback<TodoItem> OnEdit { get; set; }
     [Parameter] public EventCallback<TodoItem> OnDelete { get; set; }
-}
-Components/Shared/WeatherCard.razor
-<div class="panel-header">
-    <h2>🌍 Weather@(Weather is null ? "" : $" · {Weather.LocationName}")</h2>
-    <button class="btn small" disabled="@Loading" @onclick="() => OnRefresh.InvokeAsync()">
-        @(Loading ? "…" : "↻ Refresh")
-    </button>
-</div>
-
-@if (Error is not null)
-{
-    <p class="error">@Error</p>
-}
-
-@if (Weather is null)
-{
-    @if (Loading)
-    {
-        <p class="muted">Loading weather…</p>
-    }
-}
-else
-{
-    <div class="weather-main">
-        <span class="weather-icon">@Weather.Icon</span>
-        <div>
-            <div class="temp">@Weather.Temperature.ToString("0.#") °C</div>
-            <div>@Weather.Description</div>
-        </div>
-    </div>
-
-    <ul class="weather-details">
-        <li>🌡️ Feels like <b>@Weather.ApparentTemperature.ToString("0.#") °C</b></li>
-        <li>💧 Humidity <b>@Weather.Humidity.ToString("0") %</b></li>
-        <li>💨 Wind <b>@Weather.WindSpeed.ToString("0.0") m/s @Weather.WindDirectionText</b></li>
-        <li>🌬️ Gusts <b>@Weather.WindGusts.ToString("0.0") m/s</b></li>
-    </ul>
-
-    <p class="muted small">
-        Updated @Weather.ObservedAt.ToString("HH:mm") ·
-        Data by <a href="https://open-meteo.com/" target="_blank">Open-Meteo.com</a>
-    </p>
-}
-
-@code {
-    [Parameter] public WeatherInfo? Weather { get; set; }
-    [Parameter] public string? Error { get; set; }
-    [Parameter] public bool Loading { get; set; }
-    [Parameter] public EventCallback OnRefresh { get; set; }
-}
-Components/Shared/KiteAlert.razor
-@inject KiteAdvisor Advisor
-
-@if (Weather is not null)
-{
-    var advice = Advisor.Evaluate(Weather);
-
-    <div class="kite-alert kite-@advice.Level.ToString().ToLower()" role="status">
-        <span class="kite-icon">@advice.Icon</span>
-        <div>
-            <strong>@advice.Title</strong>
-            <div>@advice.Message</div>
-        </div>
-    </div>
 }

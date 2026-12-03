@@ -1,36 +1,39 @@
 using System.Globalization;
+using System.Net.Http.Json;
 using System.Text.Json.Serialization;
 using KiteTodo.Models;
-using Microsoft.Extensions.Options;
 
 namespace KiteTodo.Services;
 
 /// <summary>
 /// Gets current weather from Open-Meteo (free, no API key needed).
+/// The location comes from LocationService, so it can be changed while the app runs.
 /// Docs: https://open-meteo.com/en/docs
 /// </summary>
 public class WeatherService
 {
     private readonly HttpClient _http;
-    private readonly AppSettings _settings;
+    private readonly LocationService _locations;
 
-    public WeatherService(HttpClient http, IOptions<AppSettings> options)
+    public WeatherService(HttpClient http, LocationService locations)
     {
         _http = http;
-        _settings = options.Value;
+        _locations = locations;
     }
 
     public async Task<WeatherInfo> GetCurrentAsync(CancellationToken ct = default)
     {
-        // InvariantCulture makes sure we send "55.66" and not "55,66" on European PCs
-        var lat = _settings.Latitude.ToString(CultureInfo.InvariantCulture);
-        var lon = _settings.Longitude.ToString(CultureInfo.InvariantCulture);
+        var spot = _locations.Current;
+
+        // InvariantCulture makes sure we send "55.66" and not "55,66"
+        var lat = spot.Latitude.ToString(CultureInfo.InvariantCulture);
+        var lon = spot.Longitude.ToString(CultureInfo.InvariantCulture);
 
         var url = "https://api.open-meteo.com/v1/forecast" +
                   $"?latitude={lat}&longitude={lon}" +
                   "&current=temperature_2m,apparent_temperature,relative_humidity_2m," +
                   "weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m" +
-                  "&wind_speed_unit=ms" +   // wind in m/s
+                  "&wind_speed_unit=ms" +
                   "&timezone=auto";
 
         var response = await _http.GetFromJsonAsync<OpenMeteoResponse>(url, ct)
@@ -42,7 +45,7 @@ public class WeatherService
 
         return new WeatherInfo
         {
-            LocationName = _settings.LocationName,
+            LocationName = spot.Name,
             ObservedAt = DateTime.TryParse(c.Time, CultureInfo.InvariantCulture, DateTimeStyles.None, out var t)
                 ? t : DateTime.Now,
             Temperature = c.Temperature,

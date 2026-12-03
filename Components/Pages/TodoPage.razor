@@ -2,7 +2,6 @@
 @implements IDisposable
 @inject TodoService Todos
 @inject IJSRuntime JS
-
 @using KiteTodo.Components.Shared
 
 <PageTitle>To-Do · KiteTodo</PageTitle>
@@ -34,9 +33,9 @@
             <label>
                 Priority
                 <InputSelect @bind-Value="form.Priority">
-                    @foreach (var p in Enum.GetValues<Priority>().Reverse())
+                    @foreach (var p in PriorityOptions)
                     {
-                        <option value="@p">@DisplayHelpers.PriorityIcon(p) @p</option>
+                        <option value="@p">@PriorityLabel(p)</option>
                     }
                 </InputSelect>
             </label>
@@ -60,7 +59,7 @@
     <div class="list-header">
         <h2>Tasks</h2>
         <div class="filters">
-            @foreach (var f in Enum.GetValues<Filter>())
+            @foreach (var f in FilterOptions)
             {
                 <button class="btn small @(filter == f ? "active" : "")" @onclick="() => filter = f">@f</button>
             }
@@ -88,6 +87,14 @@
 
 @code {
     private enum Filter { Active, Completed, All }
+
+    // Lists for the dropdown and filter buttons (built in C# to keep the HTML simple)
+    private static readonly Priority[] PriorityOptions =
+        Enum.GetValues<Priority>().OrderByDescending(p => p).ToArray();
+
+    private static readonly Filter[] FilterOptions = Enum.GetValues<Filter>();
+
+    private static string PriorityLabel(Priority p) => $"{DisplayHelpers.PriorityIcon(p)} {p}";
 
     private TodoForm form = new();
     private Guid? editingId;

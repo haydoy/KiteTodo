@@ -2,9 +2,9 @@
 @implements IDisposable
 @inject TodoService Todos
 @inject WeatherService WeatherApi
+@inject LocationService Locations
 @inject IOptions<AppSettings> Settings
 @using KiteTodo.Components.Shared
-
 
 <PageTitle>Home · KiteTodo</PageTitle>
 
@@ -33,7 +33,8 @@
     </section>
 
     <section class="panel">
-        <WeatherCard Weather="weather" Error="weatherError" Loading="loading" OnRefresh="LoadWeatherAsync" />
+        <WeatherCard Weather="weather" Error="@weatherError" Loading="loading" OnRefresh="LoadWeatherAsync" />
+        <LocationPicker />
     </section>
 </div>
 
@@ -47,6 +48,7 @@
     protected override async Task OnInitializedAsync()
     {
         Todos.OnChange += OnTodosChanged;
+        Locations.OnChange += OnLocationChanged;
         LoadTodos();
         await LoadWeatherAsync();
         _ = AutoRefreshWeatherAsync(cts.Token); // keeps weather fresh while the page is open
@@ -67,6 +69,7 @@
         catch (Exception ex)
         {
             weatherError = $"Could not load weather: {ex.Message}";
+            Console.WriteLine($"WEATHER ERROR: {ex}");   // full details in the terminal
         }
         finally
         {
@@ -100,9 +103,17 @@
         StateHasChanged();
     });
 
+    // Location was changed in the picker -> fetch weather for the new place
+    private void OnLocationChanged() => InvokeAsync(async () =>
+    {
+        await LoadWeatherAsync();
+        StateHasChanged();
+    });
+
     public void Dispose()
     {
         Todos.OnChange -= OnTodosChanged;
+        Locations.OnChange -= OnLocationChanged;
         cts.Cancel();
         cts.Dispose();
     }
