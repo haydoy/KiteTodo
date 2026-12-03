@@ -43,7 +43,6 @@
     private WeatherInfo? weather;
     private string? weatherError;
     private bool loading;
-    private readonly CancellationTokenSource cts = new();
 
     protected override async Task OnInitializedAsync()
     {
@@ -51,7 +50,6 @@
         Locations.OnChange += OnLocationChanged;
         LoadTodos();
         await LoadWeatherAsync();
-        _ = AutoRefreshWeatherAsync(cts.Token); // keeps weather fresh while the page is open
     }
 
     private void LoadTodos() =>
@@ -63,36 +61,18 @@
         weatherError = null;
         try
         {
-            weather = await WeatherApi.GetCurrentAsync(cts.Token);
+            // No shared CancellationTokenSource – just a fresh token per call
+            weather = await WeatherApi.GetCurrentAsync();
         }
-        catch (OperationCanceledException) { /* page closed */ }
         catch (Exception ex)
         {
             weatherError = $"Could not load weather: {ex.Message}";
-            Console.WriteLine($"WEATHER ERROR: {ex}");   // full details in the terminal
+            Console.WriteLine($"WEATHER ERROR: {ex}");
         }
         finally
         {
             loading = false;
         }
-    }
-
-    private async Task AutoRefreshWeatherAsync(CancellationToken ct)
-    {
-        var minutes = Math.Max(1, Settings.Value.WeatherRefreshMinutes);
-        using var timer = new PeriodicTimer(TimeSpan.FromMinutes(minutes));
-        try
-        {
-            while (await timer.WaitForNextTickAsync(ct))
-            {
-                await InvokeAsync(async () =>
-                {
-                    await LoadWeatherAsync();
-                    StateHasChanged();
-                });
-            }
-        }
-        catch (OperationCanceledException) { }
     }
 
     private void ToggleTodo(TodoItem item) => Todos.ToggleComplete(item.Id);
@@ -114,7 +94,5 @@
     {
         Todos.OnChange -= OnTodosChanged;
         Locations.OnChange -= OnLocationChanged;
-        cts.Cancel();
-        cts.Dispose();
     }
 }
